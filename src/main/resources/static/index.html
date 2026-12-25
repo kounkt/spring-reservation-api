@@ -95,7 +95,7 @@ async function show() {
 
 function block(r) {
   const from = r.startAt.slice(11, 16), to = r.endAt.slice(11, 16), text = `${from}〜${to} ${r.bookedBy}`;
-  const button = make('button', {type: 'button', title: text, ariaLabel: `${text} を取り消す`}, r.bookedBy, make('br'), minutes(to) - minutes(from) > 60 ? `${from}〜${to}` : `${from}〜`);
+  const button = make('button', {type: 'button', title: text, ariaLabel: `${text} を取り消す`}, r.bookedBy, make('br'), minutes(to) - minutes(from) > 60 ? `${from}〜${to}` : from);
   button.style.left = percent(minutes(from));
   button.style.width = `calc(${(minutes(to) - minutes(from)) / (close - open) * 100}% - 2px)`;
   button.onclick = async () => {
