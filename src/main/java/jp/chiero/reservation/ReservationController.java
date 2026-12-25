@@ -31,6 +31,12 @@ class ReservationController {
         return service.rooms();
     }
 
+    /** 画面が、選べる時刻を決めるために読む。 */
+    @GetMapping("/rules")
+    ReservationRules rules() {
+        return service.rules();
+    }
+
     @GetMapping("/reservations")
     List<Reservation> list(@RequestParam("roomId") long roomId, @RequestParam("date") LocalDate date) {
         return service.on(roomId, date);

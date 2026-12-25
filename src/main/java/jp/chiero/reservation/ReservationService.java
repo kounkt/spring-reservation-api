@@ -24,6 +24,10 @@ class ReservationService {
         return repository.rooms();
     }
 
+    ReservationRules rules() {
+        return rules;
+    }
+
     List<Reservation> on(long roomId, LocalDate date) {
         return repository.on(roomId, date);
     }

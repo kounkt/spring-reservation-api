@@ -188,6 +188,14 @@ class ReservationApiTest {
     }
 
     @Test
+    void 予約の決まりを_画面に渡す() throws Exception {
+        var rules = send("GET", "/api/rules", null);
+        assertThat((String) JsonPath.read(rules.body(), "$.open")).startsWith("09:00");
+        assertThat((String) JsonPath.read(rules.body(), "$.close")).startsWith("21:00");
+        assertThat((Integer) JsonPath.read(rules.body(), "$.maxHours")).isEqualTo(4);
+    }
+
+    @Test
     void 無い部屋は_404で返す() throws Exception {
         assertThat(book(99, "2027-01-12T10:00", "2027-01-12T11:00").statusCode()).isEqualTo(404);
     }
