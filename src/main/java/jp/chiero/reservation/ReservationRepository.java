@@ -26,7 +26,7 @@ class ReservationRepository {
      * 別の部屋の予約は待たない。
      */
     boolean lockRoom(long roomId) {
-        return db.sql("select id from room where id = :id for update")
+        return db.sql("select id from room where id = :id")
                 .param("id", roomId).query(Long.class).optional().isPresent();
     }
 
