@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>会議室の予約（見本）</title>
+<style>
+body{font:16px/1.7 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:24px 16px;color:#1c2430}
+h1{font-size:22px}label{display:block;margin:12px 0 4px}
+input,select,button{font:inherit;padding:8px 10px;border:1px solid #8a94a3;border-radius:6px;box-sizing:border-box;width:100%}
+button{background:#14508c;color:#fff;border:0;margin-top:16px;cursor:pointer}
+li button{width:auto;margin:0 0 0 12px;padding:2px 12px;background:#5b6573}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}#msg{min-height:1.7em;font-weight:600}ul{padding-left:20px}
+</style>
+</head>
+<body>
+<h1>会議室の予約（見本）</h1>
+<div class="two"><div><label for="room">部屋</label><select id="room"></select></div>
+<div><label for="date">日付</label><input id="date" type="date"></div></div>
+<h2>この日の予約</h2>
+<ul id="list"></ul>
+<form id="form">
+<label for="by">お名前</label><input id="by" maxlength="50" required>
+<div class="two"><div><label for="from">開始</label><input id="from" type="time" value="10:00" required></div>
+<div><label for="to">終了</label><input id="to" type="time" value="11:00" required></div></div>
+<button>予約する</button>
+</form>
+<p id="msg" role="status"></p>
+<script>
+const $ = id => document.getElementById(id);
+const say = text => { $('msg').textContent = text; };
+async function show() {
+  if (!$('date').value) return;
+  const res = await fetch(`/api/reservations?roomId=${$('room').value}&date=${$('date').value}`);
+  const rows = res.ok ? await res.json() : [];
+  $('list').replaceChildren(...(rows.length ? rows.map(r => {
+    const li = document.createElement('li');
+    li.textContent = `${r.startAt.slice(11, 16)}〜${r.endAt.slice(11, 16)}　${r.bookedBy}`;
+    const b = document.createElement('button');
+    b.textContent = '取り消す';
+    b.onclick = async () => { const d = await fetch(`/api/reservations/${r.id}`, {method: 'DELETE'}); say(d.ok ? '取り消しました' : '取り消せませんでした'); show(); };
+    li.append(b);
+    return li;
+  }) : [Object.assign(document.createElement('li'), {textContent: 'まだありません'})]));
+}
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const d = $('date').value;
+  const res = await fetch('/api/reservations', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({roomId: Number($('room').value), bookedBy: $('by').value, startAt: `${d}T${$('from').value}`, endAt: `${d}T${$('to').value}`})});
+  const body = await res.json();
+  say(res.ok ? '予約しました' : (body.messages || ['予約できませんでした']).join('／'));
+  show();
+};
+$('room').onchange = $('date').onchange = show;
+(async () => {
+  const rooms = await (await fetch('/api/rooms')).json();
+  $('room').replaceChildren(...rooms.map(r => new Option(`${r.name}（${r.capacity}名）`, r.id)));
+  const t = new Date(Date.now() + 86400000);
+  $('date').value = [t.getFullYear(), String(t.getMonth() + 1).padStart(2, '0'), String(t.getDate()).padStart(2, '0')].join('-');
+  show();
+})();
+</script>
+</body>
+</html>

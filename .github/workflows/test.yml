@@ -1,0 +1,43 @@
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  h2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21', cache: maven }
+      - run: mvn -B -ntp verify
+      - name: 起動して、予約と二重予約を試す
+        run: |
+          java -jar target/spring-reservation-api-1.0.0.jar > app.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8080/api/rooms && break; sleep 1; done
+          D=$(TZ=Asia/Tokyo date -d '+2 days' +%F)
+          B="{\"roomId\":1,\"bookedBy\":\"見本 太郎\",\"startAt\":\"${D}T10:00\",\"endAt\":\"${D}T11:00\"}"
+          post() { curl -s -o out.json -w '%{http_code}' -H 'Content-Type: application/json' -d "$B" localhost:8080/api/reservations; }
+          A=$(post); echo " 1回目 $A"; cat out.json; echo
+          C=$(post); echo "2回目 $C"; cat out.json; echo
+          curl -s "localhost:8080/api/reservations?roomId=1&date=$D"; echo
+          curl -sf localhost:8080/ | grep -q '会議室の予約'
+          test "$A" = 201 && test "$C" = 409
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      db:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: ci-only, POSTGRES_DB: reservation }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/reservation
+      DB_USER: postgres
+      DB_PASSWORD: ci-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21', cache: maven }
+      - run: mvn -B -ntp test
