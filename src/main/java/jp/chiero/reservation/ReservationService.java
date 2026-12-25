@@ -28,6 +28,10 @@ class ReservationService {
         return repository.on(roomId, date);
     }
 
+    Reservation find(long id) {
+        return repository.find(id).orElseThrow(() -> new NotFoundException("その予約はありません"));
+    }
+
     /** 決まりを確かめ、部屋に鍵をかけてから、空きを見て、入れる。ここまでが1つの取引。 */
     @Transactional
     Reservation book(ReservationRequest request) {

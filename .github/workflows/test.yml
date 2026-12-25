@@ -7,10 +7,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '21', cache: maven }
-      - run: mvn -B -ntp verify
+      - run: ./mvnw -B -ntp verify
       - name: 起動して、予約と二重予約を試す
         run: |
           java -jar target/spring-reservation-api-1.0.0.jar > app.log 2>&1 &
@@ -37,7 +37,7 @@ jobs:
       DB_USER: postgres
       DB_PASSWORD: ci-only
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '21', cache: maven }
-      - run: mvn -B -ntp test
+      - run: ./mvnw -B -ntp test

@@ -73,7 +73,9 @@ class ReservationApiTest {
     void 予約すると_その日の一覧に出る() throws Exception {
         var made = book(1, "2027-01-12T10:00", "2027-01-12T11:00");
         assertThat(made.statusCode()).isEqualTo(201);
-        assertThat(made.headers().firstValue("Location")).isPresent();
+        var saved = send("GET", made.headers().firstValue("Location").orElseThrow(), null);
+        assertThat(saved.statusCode()).isEqualTo(200);
+        assertThat(saved.body()).isEqualTo(made.body());
 
         var list = send("GET", "/api/reservations?roomId=1&date=2027-01-12", null);
         assertThat(list.statusCode()).isEqualTo(200);
@@ -162,11 +164,27 @@ class ReservationApiTest {
         assertThat((List<?>) JsonPath.read(response.body(), "$.messages")).hasSize(4);
     }
 
-    @Test
-    void 読み取れない内容は_400で返す() throws Exception {
-        assertThat(book(1, "あした", "2027-01-12T11:00").statusCode()).isEqualTo(400);
-        assertThat(send("GET", "/api/reservations?roomId=1&date=abc", null).statusCode()).isEqualTo(400);
-        assertThat(send("GET", "/api/reservations?roomId=1", null).statusCode()).isEqualTo(400);
+    @ParameterizedTest(name = "開始が {0}")
+    @CsvSource({"あした", "2027-02-30T10:00", "2027-01-12T10:00:30", "2027-01-12T10:00:00Z", "2027-01-12T10:00+09:00"})
+    void 読み違えそうな日時は断る(String start) throws Exception {
+        var response = book(1, start, "2027-01-12T11:00");
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.body()).contains("日本時間");
+        assertThat(count()).isZero();
+    }
+
+    @ParameterizedTest(name = "{0} {1} → {2}")
+    @CsvSource({
+            "GET,/api/reservations?roomId=1&date=abc,400,date の値",
+            "GET,/api/reservations?roomId=abc&date=2027-01-12,400,roomId の値",
+            "GET,/api/reservations?roomId=1,400,受け付けられません",
+            "DELETE,/api/reservations/abc,400,id の値",
+            "GET,/api/reservations/999999,404,その予約はありません",
+            "PUT,/api/reservations,405,受け付けられません"})
+    void 送り方の誤りも_同じ形で返す(String method, String path, int status, String reason) throws Exception {
+        var response = send(method, path, null);
+        assertThat(response.statusCode()).isEqualTo(status);
+        assertThat((String) JsonPath.read(response.body(), "$.messages[0]")).contains(reason);
     }
 
     @Test

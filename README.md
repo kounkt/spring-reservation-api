@@ -16,14 +16,16 @@ Java 21 と Spring Boot で作り、PostgreSQL と H2 の両方で自動の試�
 | 鍵をかけない | **9件**（二重予約） |
 | 鍵をかける（このコード） | **1件**（残り19件は「すでに予約が入っています」） |
 
-鍵なしの件数は、実行のたびに変わります。H2 では鍵を外しても重なりが出なかったため、PostgreSQL での試験を必ず回しています。
+鍵なしの件数は、実行のたびに変わります。H2 では鍵を外しても重なりが出なかったため、PostgreSQL での試験を必ず回しています。鍵を外した時の違いは [`check-no-lock` の枝](https://github.com/kounkt/spring-reservation-api/compare/main...check-no-lock)で見られます（この枝は試験が落ちるのが正しい結果です）。
+
+PostgreSQL だけで使うなら、重なりをデータベース側でも禁じる「排他制約」を足すと、別のプログラムが直接書き込む時にも守れます。
 
 ## 動かす
 
-Java 21 と Maven が要ります。
+Java 21 が要ります（Maven は `mvnw` が用意します）。
 
 ```bash
-mvn spring-boot:run
+./mvnw spring-boot:run
 ```
 
 ブラウザで http://localhost:8080/ を開くと、予約の画面が出ます。何も設定しなければメモリの中の H2 で動き、止めると予約は消えます。
@@ -31,7 +33,7 @@ mvn spring-boot:run
 PostgreSQL で動かす時は、環境変数で渡します。
 
 ```bash
-DB_URL=jdbc:postgresql://localhost:5432/reservation DB_USER=（ユーザー） DB_PASSWORD=（パスワード） mvn spring-boot:run
+DB_URL=jdbc:postgresql://localhost:5432/reservation DB_USER=（ユーザー） DB_PASSWORD=（パスワード） ./mvnw spring-boot:run
 ```
 
 表と見本の部屋は、起動した時に自動で作ります。
@@ -41,15 +43,18 @@ DB_URL=jdbc:postgresql://localhost:5432/reservation DB_USER=（ユーザー） D
 | 操作 | 送り先 | 返事 |
 | --- | --- | --- |
 | 部屋の一覧 | `GET /api/rooms` | 200 |
-| その日の予約 | `GET /api/reservations?roomId=1&date=2027-01-12` | 200 |
+| その日の予約 | `GET /api/reservations?roomId=1&date=2030-01-15` | 200 ／ 400 |
+| 予約を1件見る | `GET /api/reservations/{id}` | 200 ／ 400 ／ 404 |
 | 予約する | `POST /api/reservations` | 201 ／ 400 ／ 404 ／ 409 |
-| 取り消す | `DELETE /api/reservations/{id}` | 204 ／ 404 |
+| 取り消す | `DELETE /api/reservations/{id}` | 204 ／ 400 ／ 404 |
 
 ```bash
 curl -H 'Content-Type: application/json' \
-  -d '{"roomId":1,"bookedBy":"見本 太郎","startAt":"2027-01-12T10:00","endAt":"2027-01-12T11:00"}' \
+  -d '{"roomId":1,"bookedBy":"見本 太郎","startAt":"2030-01-15T10:00","endAt":"2030-01-15T11:00"}' \
   http://localhost:8080/api/reservations
 ```
+
+日時は日本時間で、分まで（`2030-01-15T10:00`）です。`Z` などの時差や秒が付いた日時は、9時間ずれるような読み違えを防ぐため断ります。
 
 断る時は、理由を日本語で返します。
 
@@ -72,10 +77,10 @@ curl -H 'Content-Type: application/json' \
 ## 試験
 
 ```bash
-mvn test
+./mvnw test
 ```
 
-22件の試験が、実際にサーバーを起動して HTTP で確かめます。重なり方5通り、同時20件、時刻の決まり7通り、取り消した後の空き、読み取れない内容などです。GitHub Actions では H2 と PostgreSQL 17 の両方で回し、組み立てた jar を起動して1回目が201、2回目が409になることも確かめています。
+NN件の試験が、実際にサーバーを起動して HTTP で確かめます。重なり方5通り、同時20件、時刻の決まり7通り、取り消した後の空き、読み違えそうな日時、送り方の誤りなどです。**試験は予約の表を空にします。`DB_URL` に実データの場所を入れたまま回さないでください。**GitHub Actions では H2 と PostgreSQL 17 の両方で回し、組み立てた jar を起動して1回目が201、2回目が409になることも確かめています。
 
 ## 中身
 

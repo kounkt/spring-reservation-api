@@ -3,6 +3,7 @@ package jp.chiero.reservation;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
@@ -61,6 +62,11 @@ class ReservationRepository {
                 .param("room", roomId)
                 .param("from", date.atStartOfDay()).param("to", date.plusDays(1).atStartOfDay())
                 .query(Reservation.class).list();
+    }
+
+    Optional<Reservation> find(long id) {
+        return db.sql("select id, room_id, booked_by, start_at, end_at from reservation where id = :id")
+                .param("id", id).query(Reservation.class).optional();
     }
 
     boolean delete(long id) {

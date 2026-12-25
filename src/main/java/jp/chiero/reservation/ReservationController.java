@@ -36,6 +36,11 @@ class ReservationController {
         return service.on(roomId, date);
     }
 
+    @GetMapping("/reservations/{id}")
+    Reservation one(@PathVariable("id") long id) {
+        return service.find(id);
+    }
+
     @PostMapping("/reservations")
     ResponseEntity<Reservation> book(@Valid @RequestBody ReservationRequest request) {
         var saved = service.book(request);
